@@ -1,0 +1,182 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Loan Approval Predictor</title>
+<meta name="description" content="Predict loan approval with a Linear SVM model trained on applicant data. Runs fully in the browser.">
+<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>🏦</text></svg>">
+<style>
+  :root {
+    --bg: #f7f7f5; --surface: #ffffff; --surface-2: #f0efec; --text: #1c1b19; --muted: #6b6862;
+    --border: #e4e2dd; --accent: #2f6fdb; --accent-soft: #e6eefb;
+    --good: #1f8a5b; --good-soft: #e3f4ec; --bad: #c8414b; --bad-soft: #fbe7e8;
+    --shadow: 0 1px 2px rgba(0,0,0,.04), 0 4px 16px rgba(0,0,0,.05); --radius: 14px;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root {
+      --bg: #141413; --surface: #1e1d1b; --surface-2: #2a2926; --text: #f2f0ec; --muted: #a29e96;
+      --border: #34322e; --accent: #6d9cf0; --accent-soft: #1f2a3d;
+      --good: #4cc08a; --good-soft: #17302a; --bad: #ef7079; --bad-soft: #3a2124;
+      --shadow: 0 1px 2px rgba(0,0,0,.3), 0 4px 16px rgba(0,0,0,.25);
+    }
+  }
+  * { box-sizing: border-box; }
+  html { -webkit-text-size-adjust: 100%; }
+  body { margin: 0; background: var(--bg); color: var(--text); font: 16px/1.5 -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif; }
+  .wrap { max-width: 760px; margin: 0 auto; padding: 0 16px; }
+  header { padding: 56px 0 24px; }
+  .eyebrow { color: var(--accent); font-weight: 600; font-size: 13px; letter-spacing: .08em; text-transform: uppercase; margin: 0 0 8px; }
+  h1 { font-size: clamp(30px, 6vw, 42px); line-height: 1.1; margin: 0 0 12px; letter-spacing: -.02em; }
+  .lead { color: var(--muted); margin: 0; max-width: 560px; }
+  .card { background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius); box-shadow: var(--shadow); padding: 20px; }
+  form.card { margin-top: 28px; display: grid; grid-template-columns: 1fr 1fr; gap: 18px 16px; }
+  .field { display: grid; gap: 6px; }
+  .field.full { grid-column: 1 / -1; }
+  label, .label { font-size: 14px; font-weight: 600; }
+  .hint { font-size: 12px; color: var(--muted); font-weight: 400; }
+  input[type=number] { width: 100%; padding: 11px 12px; font-size: 16px; border: 1px solid var(--border); border-radius: 10px; background: var(--surface); color: var(--text); }
+  input[type=number]:focus { outline: none; border-color: var(--accent); }
+  .seg { display: flex; background: var(--surface-2); border-radius: 10px; padding: 3px; gap: 3px; }
+  .seg input { position: absolute; opacity: 0; pointer-events: none; }
+  .seg label { flex: 1; text-align: center; padding: 8px 6px; border-radius: 8px; cursor: pointer; font-weight: 500; font-size: 14px; color: var(--muted); }
+  .seg input:checked + label { background: var(--surface); color: var(--text); box-shadow: 0 1px 3px rgba(0,0,0,.12); font-weight: 600; }
+  .seg input:focus-visible + label { outline: 2px solid var(--accent); }
+
+  .result { margin-top: 20px; display: grid; gap: 14px; }
+  .verdict { display: flex; align-items: center; gap: 14px; border-radius: var(--radius); padding: 18px 20px; }
+  .verdict.yes { background: var(--good-soft); color: var(--good); }
+  .verdict.no { background: var(--bad-soft); color: var(--bad); }
+  .verdict .icon { font-size: 28px; line-height: 1; }
+  .verdict b { display: block; font-size: 22px; letter-spacing: -.01em; }
+  .verdict span { font-size: 14px; opacity: .85; }
+  .list-title { font-size: 14px; font-weight: 600; color: var(--muted); text-transform: uppercase; letter-spacing: .06em; margin: 0 0 12px; }
+  .contrib { display: grid; grid-template-columns: 130px 1fr 56px; gap: 8px 12px; align-items: center; font-size: 14px; }
+  .track { position: relative; height: 10px; background: var(--surface-2); border-radius: 99px; }
+  .track::after { content: ""; position: absolute; left: 50%; top: -3px; bottom: -3px; width: 1px; background: var(--muted); opacity: .5; }
+  .track i { position: absolute; top: 0; bottom: 0; border-radius: 99px; }
+  .num { text-align: right; font-variant-numeric: tabular-nums; color: var(--muted); }
+  .note { color: var(--muted); font-size: 14px; margin: 12px 0 0; }
+
+  section.about { border-top: 1px solid var(--border); margin-top: 48px; padding: 36px 0 8px; }
+  section.about h3 { font-size: 20px; margin: 0 0 14px; }
+  .steps { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 12px; margin-bottom: 28px; }
+  .step { background: var(--surface); border: 1px solid var(--border); border-radius: 12px; padding: 16px; }
+  .step b { display: block; margin-bottom: 4px; }
+  .step p { margin: 0; color: var(--muted); font-size: 14px; }
+  footer { padding: 36px 0 48px; color: var(--muted); font-size: 14px; display: flex; flex-wrap: wrap; gap: 8px 20px; }
+  footer a { color: var(--text); }
+  @media (max-width: 560px) {
+    header { padding-top: 36px; }
+    form.card { grid-template-columns: 1fr; }
+    .contrib { grid-template-columns: 100px 1fr 48px; }
+  }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <p class="eyebrow">Classification · Lending Analytics</p>
+    <h1>Loan Approval Predictor</h1>
+    <p class="lead">Enter an applicant's details to see whether the model would approve the loan, and which factors drove the decision.</p>
+  </header>
+
+  <form class="card" id="form" onsubmit="return false">
+    <div class="field full">
+      <span class="label">Credit history</span>
+      <div class="seg">
+        <input type="radio" name="Credit_History" id="ch1" value="1" checked><label for="ch1">Good</label>
+        <input type="radio" name="Credit_History" id="ch0" value="0"><label for="ch0">Bad / none</label>
+      </div>
+    </div>
+    <div class="field">
+      <span class="label">Married</span>
+      <div class="seg">
+        <input type="radio" name="Married" id="m1" value="1" checked><label for="m1">Yes</label>
+        <input type="radio" name="Married" id="m0" value="0"><label for="m0">No</label>
+      </div>
+    </div>
+    <div class="field">
+      <span class="label">Property area</span>
+      <div class="seg">
+        <input type="radio" name="Property_Area" id="pa2" value="2"><label for="pa2">Urban</label>
+        <input type="radio" name="Property_Area" id="pa1" value="1" checked><label for="pa1">Semi</label>
+        <input type="radio" name="Property_Area" id="pa0" value="0"><label for="pa0">Rural</label>
+      </div>
+    </div>
+    <div class="field">
+      <label for="ApplicantIncome">Applicant income <span class="hint">(monthly)</span></label>
+      <input type="number" id="ApplicantIncome" name="ApplicantIncome" min="0" step="100" value="3600">
+    </div>
+    <div class="field">
+      <label for="LoanAmount">Loan amount <span class="hint">(in thousands)</span></label>
+      <input type="number" id="LoanAmount" name="LoanAmount" min="0" step="5" value="105">
+    </div>
+  </form>
+
+  <div class="result" id="result" aria-live="polite"></div>
+
+  <section class="about">
+    <h3>How it works</h3>
+    <div class="steps">
+      <div class="step"><b>1 · Data</b><p>381 historical loan applications with the applicant's marital status, income, property area, loan amount and credit history.</p></div>
+      <div class="step"><b>2 · Model selection</b><p>Logistic Regression, KNN and SVM were compared with GridSearchCV. A Linear SVM (C = 0.01) performed best, at ~87% accuracy.</p></div>
+      <div class="step"><b>3 · Explainable output</b><p>Because the model is linear, each factor's contribution to the decision can be shown directly, as in the chart above.</p></div>
+    </div>
+    <h3>Key insight</h3>
+    <p class="note" style="margin-top:0">Credit history is by far the strongest factor. The model learned that applicants with a good credit history are very likely to be approved, while income, marital status and property area have almost no effect on the decision.</p>
+  </section>
+
+  <footer>
+    <span>Built with Python &amp; scikit-learn · runs entirely in your browser</span>
+    <a href="https://github.com/Zuhairi1988/Data-Scientist-Project/blob/main/Loan%20Approval%20Prediction.ipynb" target="_blank" rel="noopener">Notebook</a>
+    <a href="https://github.com/Zuhairi1988/loan-approval-streamlit" target="_blank" rel="noopener">App code</a>
+  </footer>
+</div>
+
+<script src="model.js"></script>
+<script src="predict.js"></script>
+<script>
+const LABELS = { Married: "Married", ApplicantIncome: "Income", Property_Area: "Property area", LoanAmount: "Loan amount", Credit_History: "Credit history" };
+const form = document.getElementById("form");
+const $result = document.getElementById("result");
+
+function readInput() {
+  const fd = new FormData(form);
+  const input = {};
+  for (const name of window.MODEL.features) input[name] = parseFloat(fd.get(name)) || 0;
+  return input;
+}
+
+function render() {
+  const r = window.predictLoan(readInput());
+  const yes = r.label === 1;
+  const max = Math.max(0.05, ...r.contributions.map(c => Math.abs(c.contribution)));
+  const rows = [...r.contributions]
+    .sort((a, b) => Math.abs(b.contribution) - Math.abs(a.contribution))
+    .map(c => {
+      const w = Math.abs(c.contribution) / max * 50;
+      const pos = c.contribution >= 0;
+      const style = pos ? `left:50%;width:${w}%;background:var(--good)` : `right:50%;width:${w}%;background:var(--bad)`;
+      const v = Math.abs(c.contribution) < 0.005 ? "0.00" : (pos ? "+" : "") + c.contribution.toFixed(2);
+      return `<span>${LABELS[c.name]}</span><span class="track"><i style="${style}"></i></span><span class="num">${v}</span>`;
+    }).join("");
+
+  $result.innerHTML = `
+    <div class="verdict ${yes ? "yes" : "no"}">
+      <span class="icon">${yes ? "✓" : "✕"}</span>
+      <div><b>${yes ? "Loan approved" : "Loan not approved"}</b>
+      <span>Decision score ${r.score >= 0 ? "+" : ""}${r.score.toFixed(2)} (approved when above 0)</span></div>
+    </div>
+    <div class="card">
+      <p class="list-title">What drove this decision</p>
+      <div class="contrib">${rows}</div>
+      <p class="note">Green pushes towards approval, red pushes against. The baseline (intercept) is ${window.MODEL.intercept >= 0 ? "+" : ""}${window.MODEL.intercept.toFixed(2)}.</p>
+    </div>`;
+}
+
+form.addEventListener("input", render);
+render();
+</script>
+</body>
+</html>

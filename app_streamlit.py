@@ -19,10 +19,11 @@ x1 = st.selectbox("Credit History (1 = Good, 0 = Bad)", options=[1,0], index=0)
 x2 = st.selectbox("Property Area (Urban=2, Semiurban=1, Rural=0)", options=[2,1,0], index=2)
 x3 = st.selectbox("Married (1 = Married, 0 = Not Married)", options=[1,0], index=0)
 x4 = st.number_input("Applicant Income (RM)", min_value=0, value=3000)
-x5 = st.number_input("Loan Amount (RM)", min_value=0, value=100000)
+x5 = st.number_input("Loan Amount (in thousands)", min_value=0, value=100)
 
 # convert to numpy array + scale
-input_array = np.array([[x1, x2, x3, x4, x5]], dtype=float)
+# Susunan mesti sama macam masa training: Married, ApplicantIncome, Property_Area, LoanAmount, Credit_History
+input_array = np.array([[x3, x4, x2, x5, x1]], dtype=float)
 scaled = scaler.transform(input_array)
 pred = model.predict(scaled)[0]
 pred_int = int(pred)
